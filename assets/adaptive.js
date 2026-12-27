@@ -26,9 +26,10 @@
   }
 
   function sample(game) {
-    if (!game || game.source !== 'play' || game.setupFen || !game.id ||
+    if (!game || game.source !== 'play' || game.setupFen ||
         game.result === '*' || CoachStore.validateGameReplayRecord(game) ||
-        game.plies < 2) return null;
+        !game.id.trim() || game.plies < 2 || !Number.isSafeInteger(game.createdAt) ||
+        game.createdAt < 0 || game.createdAt > 8640000000000000) return null;
     const color = game.mode === 'ai-b' ? 'w' : game.mode === 'ai-w' ? 'b' : null;
     if (!color || game.playerColor !== color) return null;
     const adaptive = game.difficulty === 'adaptive';
@@ -41,7 +42,7 @@
     const humanWin = color === 'w' ? '1-0' : '0-1';
     if (!matchesEnding(game, state, humanWin)) return null;
     return {
-      id: game.id, playerColor: color, history: state.history, adaptive, level,
+      id: game.id, createdAt: game.createdAt, playerColor: color, history: state.history, adaptive, level,
       outcome: game.result === DRAW ? 0 : game.result === humanWin ? 1 : -1
     };
   }
@@ -67,31 +68,44 @@
 
   // listGames is newest first. For a new game, look for the latest
   // Adaptive result first, skipping intervening fixed-level practice.
-  // Only Progress needs every recent game in chronological order.
+  // For the rating chart retain a compact result for each game. Only the
+  // recent pattern window needs move histories. Play never requests a chart.
   // Yield between replays so a slow history read can be cancelled.
-  async function profile(records, { liveId, nextOnly, current } = {}) {
+  async function profile(records, { liveId, nextOnly, current, withHistory, progress } = {}) {
+    const results = withHistory && !nextOnly ? [] : null;
     const games = [];
     let lastAdaptive = null;
-    let since = Date.now();
+    let since = Date.now(), notice = since;
     const ordered = nextOnly ? records.filter(r => r && r.difficulty === 'adaptive')
       .concat(records.filter(r => r && r.difficulty !== 'adaptive')) : records;
     for (const record of ordered) {
       if (current && !current()) return null;
       if (!record || record.id === liveId ||
-          (games.length === WINDOW && record.difficulty !== 'adaptive')) continue;
+          (!results && games.length === WINDOW && record.difficulty !== 'adaptive')) continue;
       const game = sample(record);
       if (game) {
+        if (results) {
+          const { id, createdAt, playerColor, level, adaptive, outcome } = game;
+          results.push({ id, createdAt, playerColor, level, adaptive, outcome });
+        }
         if (games.length < WINDOW) games.push(game);
         if (!lastAdaptive && game.adaptive) lastAdaptive = game;
         if ((nextOnly && lastAdaptive) ||
-            (games.length === WINDOW && (nextOnly || lastAdaptive))) break;
+            (!results && games.length === WINDOW && (nextOnly || lastAdaptive))) break;
       }
       if (Date.now() - since > 12) {
         await new Promise(function (resolve) { setTimeout(resolve, 0); });
         since = Date.now();
+        if (current && !current()) return null;
+        if (progress && results && since - notice > 500) {
+          progress(results.length);
+          notice = since;
+        }
       }
     }
-    return { step: nextStep(games, lastAdaptive), games };
+    const snapshot = { step: nextStep(games, lastAdaptive), games };
+    if (results) snapshot.results = results.reverse();
+    return snapshot;
   }
 
   global.ChessyAdaptive = Object.freeze({ START, profile });

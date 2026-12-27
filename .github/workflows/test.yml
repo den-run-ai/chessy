@@ -492,6 +492,7 @@ jobs:
         run: |
           node test/level-presets.test.js
           node test/adaptive.test.js
+          node test/rating.test.js
           node test/play-patterns.test.js
           node test/search-budgets.test.js
       - name: Run fixed-node AI tactics tests

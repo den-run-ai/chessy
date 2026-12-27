@@ -62,6 +62,8 @@ const ASSETS = [
   './assets/data-controls.js?r=' + RELEASE,
   './assets/reflection.js?r=' + RELEASE,
   './assets/train.js?r=' + RELEASE,
+  './assets/rating.js?r=' + RELEASE,
+  './assets/rating-view.js?r=' + RELEASE,
   './assets/progress.js?r=' + RELEASE,
   './manifest.webmanifest',
   './icons/icon-192.png',

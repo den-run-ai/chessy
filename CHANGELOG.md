@@ -11,7 +11,9 @@ studies are linked below; this is not a complete release history.
 Choose Adaptive in New game to adjust computer strength between games.
 Progress shows your next step and recent opening, style, tactical and
 strategic patterns for both colors. Saved lesson causes identify mistakes
-you marked. The profile uses the existing offline archive and follows its
+you marked. See your provisional Elo and 90% model range after each game,
+open that game from the chart and compare two groups of recent games.
+The profile uses the existing offline archive and follows its
 backup, restore and delete controls.
 
 ## r85: Calculated opening variety

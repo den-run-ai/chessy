@@ -328,15 +328,56 @@
       </div>
     </section>
 
-    <!-- Progress: descriptive counts only — no headline "accuracy". -->
+    <!-- Progress keeps the provisional playing estimate separate from practice stats. -->
     <section class="view coach" id="viewProgress" hidden aria-labelledby="progressTitle">
       <div class="view-head"><h2 id="progressTitle">Progress</h2></div>
-      <dl class="stats" id="progressStats"></dl>
+      <div class="play-insights" id="playInsights" hidden>
+        <section id="ratingPanel" aria-labelledby="ratingTitle" hidden>
+          <div class="rating-header">
+            <div>
+              <h3 id="ratingTitle">Estimated Elo</h3>
+              <strong id="currentElo"></strong>
+            </div>
+            <div class="rating-interval">
+              <span>90% model range</span>
+              <strong id="eloRange"></strong>
+            </div>
+          </div>
+          <p class="coach-note" id="ratingNote"></p>
+          <svg id="eloChart" role="img" aria-label="Estimated Elo by game with shaded 90% range"></svg>
+          <div class="rating-nav">
+            <button type="button" class="btn" id="ratingPrev" aria-label="Previous game">←</button>
+            <input type="range" id="ratingGame" min="1" step="1" aria-label="Select game in rating history">
+            <button type="button" class="btn" id="ratingNext" aria-label="Next game">→</button>
+          </div>
+          <div class="rating-selection">
+            <div id="ratingDetail" aria-live="polite" aria-atomic="true"></div>
+            <button type="button" id="ratingReview" class="btn">Review game</button>
+          </div>
+          <details class="rating-help">
+            <summary>How Chessy estimates Elo</summary>
+            <p>Each game updates your estimate using the result and the opponent’s target strength.
+              Chessy starts at 1700 with wide uncertainty. The targets run from 1500 to 2300,
+              with 50 points between Adaptive steps.</p>
+            <p>The shading covers the middle 90% of the model’s estimates. It assumes the targets
+              are accurate. This local estimate can differ from your FIDE or online rating.</p>
+            <p>Points run from oldest to newest, one per completed computer game.
+              Select a point or use the slider to inspect a result.</p>
+          </details>
+        </section>
+        <section id="skillTrends" aria-labelledby="trendsTitle" hidden>
+          <h3 id="trendsTitle">Skill trends</h3>
+          <p id="trendsNote" class="coach-note"></p>
+          <div id="trendsRows"></div>
+        </section>
+      </div>
       <section class="adaptive-profile" aria-labelledby="adaptiveTitle">
         <h3 id="adaptiveTitle">Your games against Chessy</h3>
         <p class="coach-note" id="adaptiveNote" role="status"></p>
         <dl class="stats" id="adaptiveStats"></dl>
       </section>
+      <h3 class="coach-subhead">Activity</h3>
+      <dl class="stats" id="progressStats"></dl>
       <h3 class="coach-subhead">Lesson causes</h3>
       <dl class="stats" id="causeStats"></dl>
       <!-- Storage health (#82): persistence state + approximate usage. -->
@@ -533,6 +574,8 @@
   <script src="assets/data-controls.js?r=r86"></script>
   <script src="assets/reflection.js?r=r86"></script>
   <script src="assets/train.js?r=r86"></script>
+  <script src="assets/rating.js?r=r86"></script>
+  <script src="assets/rating-view.js?r=r86"></script>
   <script src="assets/progress.js?r=r86"></script>
   <script>
     // Offline status: show the actual service-worker state instead of an

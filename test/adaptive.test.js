@@ -111,3 +111,25 @@ test('only the 20 newest qualifying games are summarized and no raw evidence ent
   assert.equal(snapshot.games[0].history[1].san, 'e5');
   assert.ok(!JSON.stringify(snapshot).includes('score'));
 });
+
+test('only Progress requests full chronological results, with no moves outside the recent window', async () => {
+  const oldest = game('b', 6);
+  const fixedGames = Array.from({ length: 23 }, () => fixed('w', '3'));
+  const live = game('w', 13);
+  const rows = [live, game('w', 16, { id: 'withdrawn' }), ...fixedGames.reverse(),
+    game('w', 4, { createdAt: 8640000000000001 }), game('w', 4, { id: '  ' }), oldest];
+  const options = { withHistory: true, liveId: live.id };
+  const snapshot = await profile(rows, options);
+  assert.equal(snapshot.step, 7);
+  assert.equal(snapshot.games.length, 20);
+  assert.deepEqual(snapshot.results.map(g => g.id), [oldest, ...fixedGames.slice().reverse()].map(g => g.id));
+  assert.deepEqual(snapshot.results[0], {
+    id: oldest.id, createdAt: oldest.createdAt, playerColor: 'b', level: 6, adaptive: true, outcome: 1
+  });
+  assert.ok(snapshot.results.slice(1).every(g => !g.history && g.level === 8 && !g.adaptive && g.outcome === -1));
+  const setup = await profile(rows, { ...options, nextOnly: true });
+  assert.equal(setup.step, snapshot.step);
+  assert.equal(setup.results, undefined);
+  let ticks = 0;
+  assert.equal(await profile(rows, { ...options, current: () => ++ticks < 12 }), null);
+});

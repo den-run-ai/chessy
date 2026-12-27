@@ -2,7 +2,7 @@
  * Chessy Progress — a READ-ONLY descriptive snapshot of the training
  * data (roadmap #23): games, play patterns, cards, due cards, recent
  * reviews and per-cause tallies. No headline "accuracy" number, weakness
- * ranking or confidence claims. The practice signal shown
+ * ranking or external rating claims. The practice signal shown
  * ("matched Chessy's saved move on first try") is labelled as exactly
  * that, because Train explicitly allows a different sound move.
  */
@@ -52,42 +52,25 @@
 
   let generation = 0;
   document.addEventListener('chessy:viewchange', function () {
-    if (document.body.dataset.view !== 'progress') generation++;
+    if (document.body.dataset.view !== 'progress') {
+      generation++;
+      if (window.ChessyRatingView) ChessyRatingView.clear();
+    }
   });
   document.addEventListener('chessy:archivecleared', function () {
     generation++;
+    if (window.ChessyRatingView) ChessyRatingView.clear();
     $('adaptiveStats').innerHTML = '';
     $('adaptiveNote').textContent = '';
   });
-
-  // A card can express agreement or a sound alternative. Count only causes
-  // the player marked as mistakes, bound to their actual move and board.
-  function mistakeCounts(games, cards) {
-    const sources = new Map(games.map(function (g) { return [g.id, g]; }));
-    const counts = new Map();
-    const seen = new Set();
-    for (const card of cards) {
-      const g = sources.get(card.gameId);
-      if (!g || !Number.isInteger(card.ply) ||
-          !['threat-scan', 'candidates', 'evaluation', 'calculation', 'efficiency', 'impulse']
-            .includes(card.cause)) continue;
-      const entry = g.history[card.ply];
-      if (!entry || seen.has(entry) || entry.move.piece[0] !== g.playerColor ||
-          entry.san !== card.playedSan || entry.fen !== card.fenBefore) continue;
-      seen.add(entry);
-      counts.set(card.cause, (counts.get(card.cause) || 0) + 1);
-    }
-    return Array.from(counts, function ([cause, n]) {
-      return (CAUSE_LABELS[cause] || cause) + ' × ' + n;
-    }).join(' · ');
-  }
 
   async function renderAdaptive(records, cards, current) {
     const dl = $('adaptiveStats');
     const note = $('adaptiveNote');
     try {
       const profile = await ChessyAdaptive.profile(records, {
-        liveId: ChessyPlayHistory.liveId(), current
+        liveId: ChessyPlayHistory.liveId(), current, withHistory: true,
+        progress: count => { note.textContent = 'Reading your local games… ' + count + ' verified'; }
       });
       if (!current() || !profile) return;
       const games = profile.games;
@@ -97,7 +80,7 @@
       const trend = change ? (change > 0 ? ' · up 1' : ' · down 1') : '';
       stat(dl, 'Next level', level.label + trend);
       if (!games.length) {
-        note.textContent = 'Adaptive starts at Medium. Finish a computer game with moves by both sides to see your patterns here.';
+        note.textContent = 'Adaptive starts at Medium. Finish a computer game with moves by both sides to see your estimated Elo and patterns. Skill trends start after four games.';
         return;
       }
       const wins = games.filter(function (g) { return g.outcome > 0; }).length;
@@ -108,10 +91,15 @@
         'Counts describe your play and can include deliberate sacrifices.';
       stat(dl, 'Results', wins + 'W · ' + draws + 'D · ' + losses + 'L');
       for (const row of ChessyPlayPatterns.summarize(games)) stat(dl, row.label, row.value);
-      const causes = mistakeCounts(games, cards);
+      const causes = ChessyPlayPatterns.mistakeCounts(games, cards, CAUSE_LABELS);
       if (causes) stat(dl, 'Mistakes you marked', causes);
+      if (window.ChessyRatingView && window.ChessyRating) {
+        ChessyRatingView.render(ChessyRating.series(profile.results),
+          ChessyPlayPatterns.trends(games, cards, CAUSE_LABELS));
+      }
     } catch (e) {
       if (!current()) return;
+      if (window.ChessyRatingView) ChessyRatingView.clear();
       dl.innerHTML = '';
       note.textContent = 'Playing history unavailable.';
     }
@@ -120,6 +108,7 @@
   function renderProgress() {
     const seq = ++generation;
     function current() { return seq === generation; }
+    if (window.ChessyRatingView) ChessyRatingView.clear();
     $('adaptiveStats').innerHTML = '';
     $('adaptiveNote').textContent = 'Reading your local games…';
     const storageDone = renderStorage();
