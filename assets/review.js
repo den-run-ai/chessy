@@ -50,7 +50,9 @@
 
   // ---- Game list ----
   function gameLabel(g) {
-    return { pvp: 'Two players', 'ai-b': 'You vs computer', 'ai-w': 'Computer vs you' }[g.mode] || 'Game';
+    const title = { pvp: 'Two players', 'ai-b': 'You vs computer', 'ai-w': 'Computer vs you' }[g.mode] || 'Game';
+    const preset = g.mode !== 'pvp' && g.difficulty === 'adaptive' && ChessyLevelPresets.adaptive(g.adaptiveStep);
+    return preset ? title + ' · ' + preset.label : title;
   }
 
   function showSkippedGames(count) {
@@ -74,13 +76,9 @@
     }
     const recordError = CoachStore.validateGameReplayRecord(game);
     if (recordError) return { error: recordError };
-    try { return { state: replayGame(game) }; }
+    try { return { state: CoachStore.replayGame(game) }; }
     catch (e) { return { error: e && e.message ? e.message : 'replay failed' }; }
   }
-
-  const DIFF_LABELS = Object.freeze(Object.assign(Object.create(null), {
-    1: 'Easy', 2: 'Medium', 3: 'Hard', 5: 'Expert', master: 'Master'
-  }));
 
   function pad2(n) { return String(n).padStart(2, '0'); }
 
@@ -97,7 +95,10 @@
     const stored = game.tags && typeof game.tags === 'object' &&
       !Array.isArray(game.tags) ? game.tags : {};
     if (game.mode === 'ai-b' || game.mode === 'ai-w') {
-      const level = DIFF_LABELS[game.difficulty];
+      const preset = game.difficulty === 'adaptive'
+        ? ChessyLevelPresets.adaptive(game.adaptiveStep)
+        : ChessyLevelPresets.get(game.difficulty);
+      const level = preset && preset.label;
       const ai = 'Chessy AI' + (level ? ' (' + level + ')' : '');
       tags.White = game.mode === 'ai-b' ? 'Human' : ai;
       tags.Black = game.mode === 'ai-b' ? ai : 'Human';
@@ -271,23 +272,6 @@
       return s;
     }
     return Chess.newGameState();
-  }
-
-  // Replay the archived SANs from that initial position (Chess.replaySans
-  // always starts from the standard start, so it can't replay an imported
-  // SetUp/FEN game). Throws on the first SAN that doesn't match a legal move.
-  function replayGame(game) {
-    let s = initialState(game);
-    for (const san of game.sans) {
-      if (Chess.gameStatus(s).over) {
-        throw new Error('move played after the game ended');
-      }
-      const legal = Chess.legalMoves(s);
-      const m = legal.find(function (mv) { return Chess.toSan(s, mv, legal) === san; });
-      if (!m) throw new Error('illegal or unknown SAN "' + san + '"');
-      s = Chess.playMove(s, m);
-    }
-    return s;
   }
 
   function openReview(game) {

@@ -6,7 +6,7 @@
 Selected recent app changes, newest first. Earlier behavior and calibration
 studies are linked below; this is not a complete release history.
 
-## r86: Compact hashing
+## r87: Compact hashing
 
 Search updates the board's piece-square hash from the squares changed by each
 move, reducing repeated board scans. Opening seeds, evaluation, difficulty
@@ -20,6 +20,16 @@ but recomputed when needed under this engine. The
 exact source/module identities, signature reproduction, resource checks and
 separate runtime admission requirements. Development timing results are
 reported with their complete raw observations; they are not a rating claim.
+
+## r86 · Adaptive difficulty and playing history
+
+Choose Adaptive in New game to adjust computer strength between games.
+Progress shows your next step and recent opening, style, tactical and
+strategic patterns for both colors. Saved lesson causes identify mistakes
+you marked. See your provisional Elo and 90% model range after each game,
+open that game from the chart and compare two groups of recent games.
+The profile uses the existing offline archive and follows its
+backup, restore and delete controls.
 
 ## r85: Calculated opening variety
 

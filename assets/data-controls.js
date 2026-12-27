@@ -130,6 +130,7 @@
       reason: status.reason,
       mode: data.mode,
       difficulty: data.difficulty,
+      ...(data.difficulty === 'adaptive' ? { adaptiveStep: data.adaptiveStep } : {}),
       timeControl: data.timeControl,
       plies: sans.length,
       createdAt: Number.isFinite(data.endedAt) ? data.endedAt : Date.now()

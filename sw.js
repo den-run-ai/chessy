@@ -26,7 +26,7 @@
  *   game/Rematch explicitly run an update check before replacing that save,
  *   so a long-open foreground tab cannot begin another game on stale code.
  */
-const RELEASE = 'r86';
+const RELEASE = 'r87';
 const CACHE = 'chessy-' + RELEASE;
 const UPDATE_MARKER = './__chessy-update__';
 const ASSETS = [
@@ -36,6 +36,8 @@ const ASSETS = [
   './assets/engine.js?r=' + RELEASE,
   './assets/ai-telemetry.js?r=' + RELEASE,
   './assets/level-presets.js?r=' + RELEASE,
+  './assets/adaptive.js?r=' + RELEASE,
+  './assets/play-patterns.js?r=' + RELEASE,
   './assets/ai-worker.js?r=' + RELEASE,
   './assets/wasm-engine.js?r=' + RELEASE,
   './assets/chessy-ai-fast.wasm?r=' + RELEASE,
@@ -60,6 +62,8 @@ const ASSETS = [
   './assets/data-controls.js?r=' + RELEASE,
   './assets/reflection.js?r=' + RELEASE,
   './assets/train.js?r=' + RELEASE,
+  './assets/rating.js?r=' + RELEASE,
+  './assets/rating-view.js?r=' + RELEASE,
   './assets/progress.js?r=' + RELEASE,
   './manifest.webmanifest',
   './icons/icon-192.png',
