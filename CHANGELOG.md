@@ -6,6 +6,14 @@
 Selected recent app changes, newest first. Earlier behavior and calibration
 studies are linked below; this is not a complete release history.
 
+## r86 · Adaptive difficulty and playing history
+
+Choose Adaptive in New game to adjust computer strength between games.
+Progress shows your next step and recent opening, style, tactical and
+strategic patterns for both colors. Saved lesson causes identify mistakes
+you marked. The profile uses the existing offline archive and follows its
+backup, restore and delete controls.
+
 ## r85: Calculated opening variety
 
 Computer Play varies its initial move-search order during the first six full

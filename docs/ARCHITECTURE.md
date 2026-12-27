@@ -16,10 +16,10 @@ workers so search does not block the interface.
 | Rules, legal moves, SAN, and FEN | `assets/engine.js` |
 | Search, evaluation, and exact-root analysis | `experiments/wasm/src/`, `assets/chessy-ai-fast.wasm` |
 | Play transport and evidence | `assets/wasm-engine.js`, `assets/ai-worker.js`, `assets/ai-telemetry.js` |
-| Difficulty and clock budgets | `assets/level-presets.js` |
+| Difficulty and clock budgets | `assets/level-presets.js`, `assets/adaptive.js` |
 | Analysis orchestration and validation | `assets/analysis-core.js`, `assets/analysis-worker.js`, `assets/analysis-service.js`, `assets/analysis-result.js` |
 | Review and reflection | `assets/review.js`, `assets/mini-board.js`, `assets/moment-scan.js`, `assets/moment-selector.js`, `assets/analysis-notation.js`, `assets/reflection.js` |
-| Training and progress | `assets/train.js`, `assets/progress.js` |
+| Training and progress | `assets/train.js`, `assets/progress.js`, `assets/play-patterns.js` |
 | Durable data and recovery | `assets/store.js`, `assets/archive.js`, `assets/data-controls.js`, `assets/storage-health.js` |
 | Offline releases | `sw.js`, `assets/runtime-update.js`, `manifest.webmanifest` |
 
@@ -55,6 +55,21 @@ human or server ratings.
 | Hard | 1900 | 36,000 | 5 s | 30 |
 | Expert | 2100 | 230,000 | 5 s | 30 |
 | Master | 2300+ | Uncapped | 8 s | 111 |
+
+Adaptive uses the same Play worker. The live save and archive record store
+`difficulty: "adaptive"` and the zero-based integer `adaptiveStep` for that
+game. Steps 0, 4, 8, 12 and 16 use the five fixed budgets. Steps 1–3 raise
+the depth cap to 3–5. Intermediate steps from Medium to Expert interpolate
+the node limit geometrically. Above Expert each step doubles the node limit
+and adds 750 ms until Master removes the node cap. The display uses 1–17.
+
+New game and Rematch wait for pending archive work before reading the
+latest valid Adaptive result. Before the first such result, up to 20 recent
+fixed games adjust the Medium starting step for wins at or above that step
+and losses at or below it. The level stays fixed during play. Progress
+derives patterns from the rules replay of recent computer games and matches
+lesson causes to the human side, game, ply, SAN and position. No separate
+profile database, scan job or network request is needed.
 
 All levels use quiescence. A time ceiling can stop a fixed-node search early
 on slower devices. A full transposition table can also stop an uncapped search;

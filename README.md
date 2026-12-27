@@ -18,14 +18,19 @@ needs no build step, external libraries, analytics, or remote chess service.
 
 | View | What you can do |
 | --- | --- |
-| Play | Face five computer levels with varied openings or a local opponent. Choose either color, use optional clocks, undo moves, and replay the game. |
+| Play | Choose Adaptive, five fixed computer levels with varied openings, or a local opponent. Choose either color, use optional clocks, undo moves, and replay the game. |
 | Review | Browse saved or imported games, find critical moments, and reflect before revealing engine analysis. |
 | Train | Practice your lesson cards on a spaced review schedule. |
-| Progress | See game and practice counts, due cards, and storage usage. |
+| Progress | See your next Adaptive level, recent openings, playing patterns, lesson causes, practice counts and storage usage. |
 
 The board supports touch, mouse, keyboard navigation, and screen readers.
 You can export PGN, include a diagnostic log, or back up games and lesson
 cards together as JSON.
+
+**New game → Adaptive** adjusts the computer by one step after each win or
+loss. Draws hold the level steady. Progress builds a profile from up to 20
+recent computer games in this browser. The profile works offline and follows
+the same backup, restore and deletion controls as your games.
 
 Computer ratings are provisional calibration targets. They are not certified
 FIDE, Chess.com, or Lichess ratings. The [player guide](docs/PLAYING.md) explains
