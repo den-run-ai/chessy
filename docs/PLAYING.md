@@ -19,11 +19,24 @@ On small screens, the setup choices scroll while the action buttons stay visible
 
 ### Difficulty
 
-The five levels are Easy, Medium, Hard, Expert, and Master. Their displayed
+Select **Adaptive** for a computer opponent that changes strength between games.
+With no history, you start at step 5 of 17, equivalent to Medium. Recent games
+against fixed levels help choose your first step. After your first completed
+Adaptive game, only Adaptive results change it. A win raises it one step, a
+loss lowers it one, and a draw keeps it steady. It stays between Easy and
+Master. Rematch uses the new step. Reloading, retrying a move and undoing
+moves keep the current game's step.
+
+Only completed computer games in which both sides moved count. Two-player
+games, imports, abandoned games and withdrawn endings are excluded. If the
+browser cannot read its archive, a notice explains that Chessy will use Medium
+for that game.
+
+The five fixed levels are Easy, Medium, Hard, Expert, and Master. Their displayed
 1500, 1700, 1900, 2100, and 2300+ ratings are provisional calibration targets.
 They are not certified FIDE, Chess.com, or Lichess ratings.
 
-Master searches for up to eight seconds per move; the other levels have a
+Master searches for up to eight seconds per move. The other fixed levels have a
 five-second safety ceiling and smaller work limits. Thinking time decreases
 when the computer's clock is low. Device speed and the position can affect
 how deeply the engine searches. See [engine details](ARCHITECTURE.md) for budgets
@@ -167,6 +180,52 @@ valid cards remain available.
 Progress shows archived games, cards, cards due now, reviews in the last
 30 days, and your chosen causes. Its first-try match count means exactly
 “matched Chessy's saved move”; it is not an overall accuracy or strength rating.
+
+### Estimated Elo
+
+After your first completed computer game with moves by both sides, open
+**Progress**. Each point is your estimated Elo after one game. Tap the chart,
+move the slider or use the arrow buttons to see the date, color, result,
+opponent and rating change. **Review game** opens the selected game.
+
+Chessy starts with a broad estimate centered on 1700. Each result updates it
+according to the opponent's target strength. The shaded band covers the middle
+90% of the model's estimates assuming those targets are accurate. Your first
+few results can shift the estimate considerably. The number is provisional
+and can differ from ratings in other pools.
+
+All eligible fixed and Adaptive games count, including timed games and
+resignations. Imported games, two-player games, abandoned games and undone
+endings are excluded. Your estimate does not set your Adaptive level.
+
+### Skill trends
+
+After four games, bars compare equally sized groups of earlier and recent
+games, up to ten per group. The opening row compares points earned as the
+same color in the same opening, with one point for a win and half for a draw.
+Other rows count games with each pattern. A dash means there was no sample.
+Strategy counts require ten moves by the player. Recurring lesson causes
+require a mark in at least two separate games. Their denominator is the
+number of games with a matching lesson for one of your own moves.
+
+### Your games against Chessy
+
+Progress summarizes up to 20 recent completed computer games on this browser.
+It shows your results, your most frequent opening as each color, how often
+you give check or capture, and your knight forks and those you faced. Familiar
+openings use their names, and other lines show the first pair of moves.
+Forks count knight attacks on two or more kings, queens or rooks.
+
+Games where you made ten moves contribute to castling, center-pawn and queen
+move counts. The material count flags games where a piece other than a pawn
+was taken between two of your quiet moves. A quiet move gives no check,
+captures nothing and makes no promotion. A sacrifice can fit that pattern.
+**Mistakes you marked** comes from your own lesson causes in Review. Only
+results affect difficulty, so exploring a new strategy carries no extra penalty.
+
+Games and lessons stay in this browser's local archive. Anyone playing here
+shares the profile. A JSON backup preserves its history. Deleting the archive
+clears the profile and leaves the current game's settings intact.
 
 ## Save, import, and back up
 

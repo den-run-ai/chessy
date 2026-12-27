@@ -16,10 +16,10 @@ workers so search does not block the interface.
 | Rules, legal moves, SAN, and FEN | `assets/engine.js` |
 | Search, evaluation, and exact-root analysis | `experiments/wasm/src/`, `assets/chessy-ai-fast.wasm` |
 | Play transport and evidence | `assets/wasm-engine.js`, `assets/ai-worker.js`, `assets/ai-telemetry.js` |
-| Difficulty and clock budgets | `assets/level-presets.js` |
+| Difficulty and clock budgets | `assets/level-presets.js`, `assets/adaptive.js` |
 | Analysis orchestration and validation | `assets/analysis-core.js`, `assets/analysis-worker.js`, `assets/analysis-service.js`, `assets/analysis-result.js` |
 | Review and reflection | `assets/review.js`, `assets/mini-board.js`, `assets/moment-scan.js`, `assets/moment-selector.js`, `assets/analysis-notation.js`, `assets/reflection.js` |
-| Training and progress | `assets/train.js`, `assets/progress.js` |
+| Training and progress | `assets/train.js`, `assets/progress.js`, `assets/play-patterns.js`, `assets/rating.js`, `assets/rating-view.js` |
 | Durable data and recovery | `assets/store.js`, `assets/archive.js`, `assets/data-controls.js`, `assets/storage-health.js` |
 | Offline releases | `sw.js`, `assets/runtime-update.js`, `manifest.webmanifest` |
 
@@ -55,6 +55,39 @@ human or server ratings.
 | Hard | 1900 | 36,000 | 5 s | 30 |
 | Expert | 2100 | 230,000 | 5 s | 30 |
 | Master | 2300+ | Uncapped | 8 s | 111 |
+
+Adaptive uses the same Play worker. The live save and archive record store
+`difficulty: "adaptive"` and the zero-based integer `adaptiveStep` for that
+game. Steps 0, 4, 8, 12 and 16 use the five fixed budgets. Steps 1–3 raise
+the depth cap to 3–5. Intermediate steps from Medium to Expert interpolate
+the node limit geometrically. Above Expert each step doubles the node limit
+and adds 750 ms until Master removes the node cap. The display uses 1–17.
+
+New game and Rematch wait for pending archive work before reading the
+latest valid Adaptive result. Before the first such result, up to 20 recent
+fixed games adjust the Medium starting step for wins at or above that step
+and losses at or below it. The level stays fixed during play. Progress
+derives patterns from the rules replay of recent computer games and matches
+lesson causes to the human side, game, ply, SAN and position. No separate
+profile database, scan job or network request is needed.
+
+Progress alone requests chronological results across the full eligible archive.
+It retains move histories for the latest 20 games and compares two equal
+groups of 2–10 games. The history pass yields between replays and cancels
+when the player leaves Progress. The rating chart uses the opponent step
+recorded for each game. It cannot change search budgets.
+
+The provisional Elo model uses a grid from 0 to 3400 in increments of 20
+and a Gaussian prior centered at 1700 with standard deviation 350. Between
+results half the probability stays put and a quarter moves each way, with
+outward steps held at the endpoints. The opponent target is 1500 plus 50
+per zero-based step. For a candidate rating R and opponent O, the expected
+score is `p = 1 / (1 + 10^((O - R) / 400))`. The draw probability is
+`d = p(1 - p)`, win probability `p - d/2` and loss probability
+`1 - p - d/2`. This preserves the expected score. After each update the
+chart shows the posterior mean and 5th–95th percentiles. The range assumes
+the target strengths and draw model are correct. It excludes uncertainty in
+the calibration of Chessy's levels against human opponents.
 
 All levels use quiescence. A time ceiling can stop a fixed-node search early
 on slower devices. A full transposition table can also stop an uncapped search;

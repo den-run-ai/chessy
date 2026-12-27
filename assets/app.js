@@ -17,11 +17,10 @@
   const STORAGE_KEY = 'chessy-game-v1';
   const PIECE_NAMES = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' };
 
-  const AI_LEVELS = ChessyLevelPresets.LEVELS;
-  const DIFF_LABELS = Object.keys(AI_LEVELS).reduce(function (labels, id) {
-    labels[id] = AI_LEVELS[id].label;
-    return labels;
-  }, {});
+  function difficultyLabel() {
+    return ChessyLevelPresets.forClock(settings.difficulty, null, 0, settings.adaptiveStep).label;
+  }
+
   const MODE_LABELS = {
     pvp: 'Two players', 'ai-b': 'White vs computer', 'ai-w': 'Black vs computer'
   };
@@ -85,7 +84,8 @@
   // Game settings are chosen in the New Game dialog and fixed for the game's
   // lifetime — the dialog's radio groups are just an edit buffer, so opening
   // and cancelling it never affects the running game.
-  const settings = { mode: 'ai-b', difficulty: '2', timeControl: 'none' };
+  const firstAdaptiveStep = window.ChessyAdaptive ? ChessyAdaptive.START : 4;
+  const settings = { mode: 'ai-b', difficulty: '2', adaptiveStep: undefined, timeControl: 'none' };
 
   function getChoice(name) {
     const el = newGameDialog.querySelector('input[name="' + name + '"]:checked');
@@ -441,7 +441,7 @@
     resignEl.disabled = endingDisabled;
 
     setupSummaryEl.textContent = MODE_LABELS[settings.mode] +
-      (aiColor() ? ' · ' + DIFF_LABELS[settings.difficulty] : '') +
+      (aiColor() ? ' · ' + difficultyLabel() : '') +
       (TC_LABELS[settings.timeControl] ? ' · ' + TC_LABELS[settings.timeControl] : '');
 
     renderStatus(status);
@@ -726,14 +726,13 @@
     maybeAiMove();
   }
 
-  // Every level uses the same quiescent Rust/WASM engine. Easy through Expert
-  // stop on deterministic node targets (Easy also at depth 2); Master has no
-  // artificial node cap.
+  // Every level uses the same quiescent Rust/WASM engine. Adaptive's
+  // budget step was chosen at game creation and is frozen until the next game.
   // Timed games reserve clock for move delivery and an identical-request retry.
   function aiConfig(remaining) {
     const tc = tcParts();
     return ChessyLevelPresets.forClock(settings.difficulty,
-      remaining, tc ? tc.incMs : 0);
+      remaining, tc ? tc.incMs : 0, settings.adaptiveStep);
   }
 
   function openingSeed(fen) {
@@ -1206,7 +1205,7 @@
   // already persisted the existing game, so the fresh page restores it.
   // Missing/failed service workers fail open, preserving fully offline play.
   let freshStartSeq = 0;
-  function startOnCurrentRuntime(stillRequested, action) {
+  function startOnCurrentRuntime(next, stillRequested, action) {
     const seq = ++freshStartSeq;
     const gate = window.ChessyRuntime;
     let checked;
@@ -1216,14 +1215,65 @@
     } catch (e) {
       checked = Promise.resolve(true);
     }
-    Promise.resolve(checked).then(function (current) {
-      if (current && seq === freshStartSeq && stillRequested()) action(seq);
-    }, function () {
-      // Update discovery is advisory when it fails: an offline user must
-      // always be able to start a local game.
-      if (seq === freshStartSeq && stillRequested()) action(seq);
+    function current() { return seq === freshStartSeq && stillRequested(); }
+    // Failed update discovery still allows starting a local game.
+    Promise.resolve(checked).catch(function () { return true; }).then(function (ready) {
+      if (!ready || !current()) return;
+      if (next.difficulty !== 'adaptive' || next.mode === 'pvp') {
+        if (next.difficulty === 'adaptive') next.adaptiveStep = firstAdaptiveStep;
+        action(seq);
+        return;
+      }
+      if (newGameDialog.open) newGameStatusEl.textContent = 'Checking your recent games…';
+      resolveAdaptiveStep(current).then(function (step) {
+        if (!current()) return;
+        next.adaptiveStep = step === null ? firstAdaptiveStep : step;
+        next.historyUnavailable = step === null;
+        action(seq);
+      });
     });
     return seq;
+  }
+
+  // A quick rematch can beat the IndexedDB write, as can a New game
+  // immediately after restoring a finished save. Read after both owners.
+  // Exclude a reopened live game whose prior ending still exists in Review.
+  let bootArchive = Promise.resolve();
+  const playHistory = window.ChessyPlayHistory = {
+    games: function () {
+      return Promise.all([bootArchive, archiveAttempt]).then(function () {
+        return CoachStore.listGames();
+      });
+    },
+    liveId: function () { return fullStatus().over ? null : gameId; }
+  };
+
+  // A blocked archive must never trap a player in the setup dialog or
+  // change the budget after play starts. The same guard covers a late read,
+  // a cancelled setup, a second rematch click and a storage replacement.
+  let archiveGeneration = 0;
+  async function resolveAdaptiveStep(current) {
+    const generation = archiveGeneration;
+    let timer, done = false;
+    function active() { return !done && current() && generation === archiveGeneration; }
+    try {
+      const limit = new Promise(function (resolve) {
+        timer = setTimeout(function () { resolve(null); }, 2500);
+      });
+      const read = playHistory.games().then(function (records) {
+        if (!active()) return null;
+        return ChessyAdaptive.profile(records, {
+          liveId: playHistory.liveId(), nextOnly: true, current: active
+        });
+      });
+      const result = await Promise.race([read, limit]);
+      return active() && result ? result.step : null;
+    } catch (e) {
+      return null;
+    } finally {
+      done = true;
+      clearTimeout(timer);
+    }
   }
 
   function chosenGameSettings() {
@@ -1238,6 +1288,8 @@
     settings.mode = next.mode;
     settings.difficulty = next.difficulty;
     settings.timeControl = next.timeControl;
+    settings.adaptiveStep = next.adaptiveStep;
+    document.getElementById('adaptiveWarning').hidden = !next.historyUnavailable;
     if (gameOverDialog.open) gameOverDialog.close();
     newGameDialog.close();
     startNewGame();
@@ -1402,12 +1454,19 @@
     newGameCancelEl.disabled = false; // cancellation is safe while only the runtime gate is pending
     newGameDiscardEl.hidden = true;
 
-    attempt.runtimeSeq = startOnCurrentRuntime(function () {
+    attempt.runtimeSeq = startOnCurrentRuntime(next, function () {
       return checkpointAttempt === attempt && newGameDialog.open;
     }, function (runtimeSeq) {
       finishCheckpoint(attempt, runtimeSeq);
     });
   }
+
+  function updateDifficultyHelp() {
+    const adaptive = getChoice('difficulty') === 'adaptive';
+    document.getElementById('adaptiveHelp').hidden = !adaptive;
+    document.getElementById('fixedHelp').hidden = adaptive;
+  }
+  newGameDialog.addEventListener('change', updateDifficultyHelp);
 
   // "New game" opens a setup dialog (which doubles as the restart
   // confirmation): settings only apply when Start is pressed, so changing
@@ -1420,6 +1479,7 @@
     freshStartSeq++; // invalidate a pending Rematch/start request
     setChoice('mode', settings.mode);
     setChoice('difficulty', settings.difficulty);
+    updateDifficultyHelp();
     setChoice('timeControl', settings.timeControl);
     resetNewGamePrompt();
     newGameDialog.showModal();
@@ -1621,9 +1681,9 @@
   });
 
   document.getElementById('gameOverRematch').addEventListener('click', function () {
-    startOnCurrentRuntime(function () { return gameOverDialog.open; }, function () {
-      gameOverDialog.close();
-      startNewGame();
+    const next = Object.assign({}, settings);
+    startOnCurrentRuntime(next, function () { return gameOverDialog.open; }, function () {
+      applyAndStartNewGame(next);
     });
   });
 
@@ -1657,7 +1717,7 @@
   function pad2(n) { return String(n).padStart(2, '0'); }
 
   function downloadPgn(withLog) {
-    const ai = 'Chessy AI (' + DIFF_LABELS[settings.difficulty] + ')';
+    const ai = 'Chessy AI (' + difficultyLabel() + ')';
     const names = settings.mode === 'ai-b' ? { White: 'Human', Black: ai } :
                   settings.mode === 'ai-w' ? { White: ai, Black: 'Human' } :
                   { White: 'Human', Black: 'Human' };
@@ -1719,6 +1779,7 @@
   // it finishes) and is left alone.
   document.addEventListener('chessy:archivecleared', function (e) {
     bootRecoveryInvalidated = true;
+    archiveGeneration++;
     if (!gameId) return;
     const st = fullStatus();
     if (!st.over) return;
@@ -1761,6 +1822,7 @@
         positions: state.positions,
         mode: settings.mode,
         difficulty: settings.difficulty,
+        adaptiveStep: settings.adaptiveStep,
         timeControl: settings.timeControl,
         clocks: clocks.wMs !== null
           ? { wMs: liveRemaining('w'), bMs: liveRemaining('b') } : null,
@@ -1860,7 +1922,11 @@
       settings.mode = typeof data.mode === 'string' &&
         Object.prototype.hasOwnProperty.call(MODE_LABELS, data.mode)
         ? data.mode : 'ai-b';
-      settings.difficulty = ChessyLevelPresets.get(data.difficulty) ? String(data.difficulty) : '2';
+      const adaptive = data.difficulty === 'adaptive' &&
+        ChessyLevelPresets.validStep(data.adaptiveStep);
+      settings.difficulty = adaptive ? 'adaptive' :
+        (ChessyLevelPresets.get(data.difficulty) ? String(data.difficulty) : '2');
+      settings.adaptiveStep = adaptive ? data.adaptiveStep : undefined;
       settings.timeControl = typeof data.timeControl === 'string' &&
         Object.prototype.hasOwnProperty.call(TIME_CONTROLS, data.timeControl)
         ? data.timeControl : 'none';
@@ -1944,7 +2010,7 @@
     // never race, but INDEPENDENTLY: queue entries are per game, and one
     // game failing to commit must not cost the restored game its
     // reconcile (failed entries stay parked for the next boot).
-    ChessyArchive.reconcilePending()
+    bootArchive = ChessyArchive.reconcilePending()
       .then(null, function (err) {
         // Blame the specific game where one is attributable, so a later
         // successful replacement write can withdraw the note.
@@ -1989,7 +2055,7 @@
         if (archiveAttempts.has(bootId)) return;
         const seqAtCall = ++archiveSeq;
         archiveAttempts.set(bootId, seqAtCall);
-        ChessyArchive.record(bootState, bootSettings, bootStatus, bootId,
+        return ChessyArchive.record(bootState, bootSettings, bootStatus, bootId,
           { endedAt: bootEndedAt, startedRelease: bootStartedRelease })
           .then(function () {
             if (archiveAttempts.get(bootId) === seqAtCall) clearArchiveFailure(bootId);

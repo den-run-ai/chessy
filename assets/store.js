@@ -4,7 +4,7 @@
  *
  *   games: { id (the game's UUID from app.js), source ('play'), tags,
  *            sans, playerColor, clocks, ai, startedRelease, result, reason,
- *            mode, difficulty, timeControl, plies, createdAt }
+ *            mode, difficulty, adaptiveStep?, timeControl, plies, createdAt }
  *   cards: { id (auto), gameId, ply, ... } — lesson cards
  *   analyses: { key, gameId, ply, ... } — one bounded engine analysis per
  *            (game, ply, position fingerprint, engine, config); the caller
@@ -1307,6 +1307,23 @@
     return null;
   }
 
+  // Review and Adaptive share the same strict replay after checking the
+  // record shape. Preserve imports' SetUp position and reject continuations
+  // past terminal positions, including history-dependent draws.
+  function replayGame(game) {
+    let s = Chess.newGameState(game.setupFen);
+    for (const san of game.sans) {
+      if (Chess.gameStatus(s).over) {
+        throw new Error('move played after the game ended');
+      }
+      const legal = Chess.legalMoves(s);
+      const m = legal.find(function (mv) { return Chess.toSan(s, mv, legal) === san; });
+      if (!m) throw new Error('illegal or unknown SAN "' + san + '"');
+      s = Chess.playMove(s, m);
+    }
+    return s;
+  }
+
   // Full shared game-record trust boundary used by backup restore, raw
   // pending-archive export and debug-PGN export. A recovery export must never
   // emit a row that this same release would refuse to restore.
@@ -1314,6 +1331,10 @@
     prefix = prefix || 'game record';
     var replayError = validateGameReplayRecord(r, prefix);
     if (replayError) return replayError;
+    if (r.difficulty === 'adaptive' &&
+        (!global.ChessyLevelPresets || !global.ChessyLevelPresets.validStep(r.adaptiveStep))) {
+      return prefix + ' has an invalid Adaptive level';
+    }
     if (r.startedRelease !== undefined && r.startedRelease !== null &&
         !validRelease(r.startedRelease)) {
       return prefix + ' has an invalid startedRelease';
@@ -2002,6 +2023,7 @@
     reflectionSourceRevision: reflectionSourceRevision,
     exportAll: exportAll,
     validateGameReplayRecord: validateGameReplayRecord,
+    replayGame: replayGame,
     validateGameRecord: validateGameRecord,
     validateCardRecord: validateCardRecord,
     validateBackup: validateBackup,

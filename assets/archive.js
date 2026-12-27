@@ -711,6 +711,7 @@
       reason: status.reason,
       mode: settings.mode,
       difficulty: settings.difficulty,
+      ...(settings.difficulty === 'adaptive' ? { adaptiveStep: settings.adaptiveStep } : {}),
       timeControl: settings.timeControl,
       plies: state.history.length,
       createdAt: (opts && Number.isFinite(opts.archivedAt)) ? opts.archivedAt

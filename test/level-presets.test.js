@@ -45,6 +45,32 @@ function check(ok, label, detail) {
   check(Presets.get('unknown') === null && Object.isFrozen(Presets.LEVELS),
     'unknown IDs fail closed and the preset table is immutable');
 
+  const adaptiveNodes = [
+    10000, 10000, 10000, 10000, 10000, 13774, 18974, 26135, 36000,
+    57235, 90995, 144668, 230000, 460000, 920000, 1840000, null
+  ];
+  check(adaptiveNodes.every(function (nodes, step) {
+    const cfg = Presets.adaptive(step);
+    return Presets.validStep(step) && Object.isFrozen(cfg) &&
+      cfg.label === 'Adaptive ' + (step + 1) + '/17' && !cfg.target &&
+      cfg.nodeLimit === nodes && cfg.quiesce === true &&
+      cfg.maxDepth === (step < 4 ? 2 + step : step === 16 ? 111 : 30) &&
+      cfg.timeMs === (step <= 12 ? 5000 : [5750, 6500, 7250, 8000][step - 13]);
+  }), '17 adaptive steps interpolate fixed budgets without claiming ratings');
+  check(adaptiveNodes.every(function (nodes, step) {
+    const timed = Presets.forClock('adaptive', 2000, 3000, step);
+    const untimed = Presets.forClock('adaptive', null, 0, step);
+    return timed.timeMs === 500 && Object.isFrozen(timed) &&
+      timed.nodeLimit === nodes && timed.maxDepth === untimed.maxDepth &&
+      untimed.timeMs === Presets.adaptive(step).timeMs &&
+      Presets.forClock('adaptive', 0, 0, step).timeMs === 1;
+  }), 'adaptive games share clock and retry limits without changing the step');
+  check(Presets.get('adaptive') === null &&
+    [undefined, null, false, '4', [4], {}, -1, 4.5, 17, NaN, Infinity].every(function (step) {
+      return !Presets.validStep(step) && Presets.adaptive(step) === null &&
+        Presets.forClock('adaptive', null, 0, step) === null;
+    }), 'adaptive play requires a valid numeric step even without a clock');
+
   const wasmPath = path.join(__dirname, '..', 'assets', 'chessy-ai-fast.wasm');
   const wasm = await bench.loadWasmEngine(wasmPath, 'shipped');
   const easy = Presets.get('1');

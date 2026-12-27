@@ -49,6 +49,38 @@
     return Object.prototype.hasOwnProperty.call(LEVELS, id) ? LEVELS[id] : null;
   }
 
+  // Four steps per fixed-level interval. These are search budgets only.
+  // Keep the selected step unchanged throughout a game, including reload.
+  const LAST_STEP = 4 * (ORDER.length - 1);
+  function validStep(step) {
+    return Number.isInteger(step) && step >= 0 && step <= LAST_STEP;
+  }
+
+  function adaptive(step) {
+    if (!validStep(step)) return null;
+    const band = Math.floor(step / 4);
+    const offset = step % 4;
+    const base = get(ORDER[band]);
+    let { maxDepth, nodeLimit, timeMs } = base;
+    if (offset) {
+      const next = get(ORDER[band + 1]);
+      if (band === 0) {
+        // Easy and Medium share a node budget. Raise just the depth cap.
+        maxDepth += offset;
+      } else if (next.nodeLimit === null) {
+        // Master has no node limit. Double the work cap each step up to it.
+        nodeLimit *= Math.pow(2, offset);
+        timeMs += (next.timeMs - timeMs) * offset / 4;
+      } else {
+        nodeLimit = Math.round(nodeLimit * Math.pow(next.nodeLimit / nodeLimit, offset / 4));
+      }
+    }
+    return Object.freeze({
+      label: 'Adaptive ' + (step + 1) + '/' + (LAST_STEP + 1),
+      maxDepth, nodeLimit, timeMs, quiesce: base.quiesce
+    });
+  }
+
   // Preserve the provisional node targets, but never spend a fixed eight
   // seconds with less than that left on the clock. Budget for BOTH attempts:
   // a reported worker failure retries the identical request, not a new or
@@ -56,8 +88,8 @@
   // timeMs + 3 s, which a nearly empty clock cannot always cover.)
   // Zero means unlimited to WASM, so even an exhausted clock must never turn
   // into a zero-ms request. The page handles a flag before dispatch.
-  function forClock(id, remainingMs, incrementMs) {
-    const preset = get(id);
+  function forClock(id, remainingMs, incrementMs, adaptiveStep) {
+    const preset = id === 'adaptive' ? adaptive(adaptiveStep) : get(id);
     if (!preset) return null;
     if (remainingMs == null) return preset;
     if (!Number.isFinite(remainingMs) || remainingMs < 0 ||
@@ -76,6 +108,8 @@
     LEVELS: LEVELS,
     ORDER: ORDER,
     get: get,
+    validStep: validStep,
+    adaptive: adaptive,
     forClock: forClock
   });
 });
